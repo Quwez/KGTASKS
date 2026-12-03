@@ -29,6 +29,12 @@ public class Rasterization {
     {
         final PixelWriter pixelWriter = graphicsContext.getPixelWriter();
 
+        // отдельный случай: отрезок в одну точку (иначе 0/0 = NaN для цвета)
+        if (x1 == x0 && y1 == y0) {
+            pixelWriter.setColor(x0, y0, c0);
+            return;
+        }
+
         // транспонируем координаты для крутых линий
         boolean transposed = Math.abs(y1 - y0) > Math.abs(x1 - x0);
         if (transposed) {
