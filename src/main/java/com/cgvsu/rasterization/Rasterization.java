@@ -19,49 +19,62 @@ public class Rasterization {
                 pixelWriter.setColor(col, row, color);
     }
 
+    // Переделал метод: теперь без else и без отдельной проверки на точку.
+    // Если линия крутая (|dy| > |dx|), меняю x и y местами, чтобы главная ось
+    // всегда была x. Тогда хватает одного цикла.
     public static void drawLine(
             final GraphicsContext graphicsContext,
-            final int x0, final int y0, final Color c0,
-            final int x1, final int y1, final Color c1)
+            int x0, int y0, final Color c0,
+            int x1, int y1, final Color c1)
     {
         final PixelWriter pixelWriter = graphicsContext.getPixelWriter();
 
-        int deltax = Math.abs(x1 - x0);
-        int deltay = Math.abs(y1 - y0);
-
-        if (deltax == 0 && deltay == 0) {
-            pixelWriter.setColor(x0, y0, c0);
-            return;
+        // транспонируем координаты для крутых линий
+        boolean transposed = Math.abs(y1 - y0) > Math.abs(x1 - x0);
+        if (transposed) {
+            int tmp = x0;
+            x0 = y0;
+            y0 = tmp;
+            tmp = x1;
+            x1 = y1;
+            y1 = tmp;
         }
 
-        int dirx = (x1 - x0) > 0 ? 1 : -1;
-        int diry = (y1 - y0) > 0 ? 1 : -1;
+        // рисуем всегда слева направо, поэтому точки и цвета тоже меняем местами
+        Color colorStart = c0;
+        Color colorEnd = c1;
+        if (x0 > x1) {
+            int tmp = x0;
+            x0 = x1;
+            x1 = tmp;
+            tmp = y0;
+            y0 = y1;
+            y1 = tmp;
 
-        int x = x0;
-        int y = y0;
+            Color tmpColor = colorStart;
+            colorStart = colorEnd;
+            colorEnd = tmpColor;
+        }
+
+        int deltax = x1 - x0;
+        int deltay = Math.abs(y1 - y0);
+        int diry = y1 > y0 ? 1 : -1;
+
         int error = 0;
+        int deltaerr = deltay + 1;
+        int y = y0;
 
-        if (deltax >= deltay) {
-            int deltaerr = deltay + 1;
-            for (int i = 0; i <= deltax; i++) {
-                pixelWriter.setColor(x, y, getColor(x0, y0, x1, y1, x, y, c0, c1));
-                error = error + deltaerr;
-                if (error >= deltax + 1) {
-                    y = y + diry;
-                    error = error - (deltax + 1);
-                }
-                x = x + dirx;
-            }
-        } else {
-            int deltaerr = deltax + 1;
-            for (int i = 0; i <= deltay; i++) {
-                pixelWriter.setColor(x, y, getColor(x0, y0, x1, y1, x, y, c0, c1));
-                error = error + deltaerr;
-                if (error >= deltay + 1) {
-                    x = x + dirx;
-                    error = error - (deltay + 1);
-                }
+        // один общий цикл: ветка для deltay > deltax больше не нужна
+        for (int x = x0; x <= x1; ++x) {
+            int px = transposed ? y : x;
+            int py = transposed ? x : y;
+
+            pixelWriter.setColor(px, py, getColor(x0, y0, x1, y1, x, y, colorStart, colorEnd));
+
+            error = error + deltaerr;
+            if (error >= deltax + 1) {
                 y = y + diry;
+                error = error - (deltax + 1);
             }
         }
     }
